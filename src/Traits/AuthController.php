@@ -2,18 +2,20 @@
 
 namespace Osiset\ShopifyApp\Traits;
 
-use Illuminate\Contracts\View\View as ViewView;
-use Illuminate\Http\RedirectResponse;
+use App\Models\User;
+use Osiset\ShopifyApp\Util;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\Contracts\View\View as ViewView;
 use Osiset\ShopifyApp\Actions\AuthenticateShop;
+use Osiset\ShopifyApp\Objects\Values\ShopDomain;
 use Osiset\ShopifyApp\Exceptions\MissingAuthUrlException;
 use Osiset\ShopifyApp\Exceptions\MissingShopDomainException;
-use Osiset\ShopifyApp\Exceptions\SignatureVerificationException;
 use Osiset\ShopifyApp\Messaging\Events\ShopAuthenticatedEvent;
-use Osiset\ShopifyApp\Objects\Values\ShopDomain;
-use Osiset\ShopifyApp\Util;
+use Osiset\ShopifyApp\Exceptions\SignatureVerificationException;
 
 /**
  * Responsible for authenticating the shop.
@@ -29,6 +31,11 @@ trait AuthController
      */
     public function authenticate(Request $request, AuthenticateShop $authShop)
     {
+
+        info('AuthController@authenticate', [$request->all()]);
+
+        
+
         if ($request->missing('shop') && !$request->user()) {
             // One or the other is required to authenticate a shop
             throw new MissingShopDomainException('No authenticated user or shop domain');
@@ -60,6 +67,14 @@ trait AuthController
 
             event(new ShopAuthenticatedEvent($result['shop_id']));
 
+            info('shopify-app::auth.fullpage_redirect',  [
+                'apiKey' => Util::getShopifyConfig('api_key', $shopOrigin),
+                'url' => $result['url'],
+                'host' => $request->get('host'),
+                'shopDomain' => $shopDomain,
+                'locale' => $request->get('locale'),
+            ]);
+
             return View::make(
                 'shopify-app::auth.fullpage_redirect',
                 [
@@ -71,7 +86,15 @@ trait AuthController
                 ]
             );
         } else {
+
             // Go to home route
+            info('Util::getShopifyConfig', [
+                'shop' => $shopDomain->toNative(),
+                'host' => $request->get('host'),
+                'locale' => $request->get('locale'),
+            ]);
+
+            // 
             return Redirect::route(
                 Util::getShopifyConfig('route_names.home'),
                 [
@@ -90,6 +113,9 @@ trait AuthController
      */
     public function token(Request $request)
     {
+
+        info('authenticate/token=>on_start', $request->all());
+
         $request->session()->reflash();
         $shopDomain = ShopDomain::fromRequest($request);
         $target = $request->query('target');
@@ -104,15 +130,25 @@ trait AuthController
             $params['locale'] = $request->get('locale');
             unset($params['token']);
 
-            $cleanTarget = trim(explode('?', $target)[0].'?'.http_build_query($params), '?');
+            $cleanTarget = trim(explode('?', $target)[0] . '?' . http_build_query($params), '?');
+
+            //  return redirect()->route('home');
         } else {
             $params = [
                 'shop' => $shopDomain->toNative() ?? '',
                 'host' => $request->get('host'),
                 'locale' => $request->get('locale'),
             ];
-            $cleanTarget = trim(explode('?', $target)[0].'?'.http_build_query($params), '?');
+            $cleanTarget = trim(explode('?', $target)[0] . '?' . http_build_query($params), '?');
         }
+
+        // $user = User::find(3);
+        // Auth::login(3);
+        // dd($cleanTarget);
+        info('authenticate/token=>on_end', [
+            'shopDomain' => $shopDomain->toNative(),
+            'target' => $cleanTarget,
+        ]);
 
         return View::make(
             'shopify-app::auth.token',

@@ -99,6 +99,7 @@ class VerifyShopify
 
         // Continue if current route is an auth or billing route
         if (Str::contains($request->getRequestUri(), ['/authenticate', '/billing'])) {
+            info('VerifyShopify=>102');
             return $next($request);
         }
 
@@ -108,7 +109,7 @@ class VerifyShopify
 
             if ($storeResult) {
                 $this->loginFromShop($shop);
-
+                 info('VerifyShopify=>112');
                 return $next($request);
             }
         }
@@ -126,6 +127,7 @@ class VerifyShopify
             }
 
             //Check if there is a store record in the database
+             info('VerifyShopify=>130');
             return $this->checkPreviousInstallation($request)
                 // Shop exists, token not available, we need to get one
                 ? $this->handleMissingToken($request)
@@ -135,24 +137,29 @@ class VerifyShopify
 
         try {
             // Try and process the token
+             info('VerifyShopify=>140');
             $token = SessionToken::fromNative($tokenSource);
         } catch (AssertionFailedException $e) {
             // Invalid or expired token, we need a new one
+            info('VerifyShopify=>144');
             return $this->handleInvalidToken($request, $e);
         }
 
         // Set the previous shop (if available)
         if ($request->user()) {
+
             $this->previousShop = $request->user();
         }
 
         // Login the shop
+        info('VerifyShopify=>155');
         $loginResult = $this->loginShopFromToken(
             $token,
             NullableSessionId::fromNative($request->query('session'))
         );
         if (! $loginResult) {
             // Shop is not installed or something is missing from it's data
+            info('VerifyShopify=>162');
             return $this->handleInvalidShop($request);
         }
 
@@ -305,7 +312,7 @@ class VerifyShopify
             ]);
 
             if ($filteredQuery->isNotEmpty()) {
-                $target .= '?'.http_build_query($filteredQuery->toArray());
+                $target .= '?' . http_build_query($filteredQuery->toArray());
             }
         }
 
@@ -478,7 +485,7 @@ class VerifyShopify
          * @return string
          */
         $formatValue = function ($val): string {
-            return is_array($val) ? '["'.implode('", "', $val).'"]' : $val;
+            return is_array($val) ? '["' . implode('", "', $val) . '"]' : $val;
         };
 
         // Nested array

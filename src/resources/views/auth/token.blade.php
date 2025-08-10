@@ -5,7 +5,7 @@
 @endsection
 
 @section('content')
-    <div>
+    <div> 
         <div class="Polaris-SkeletonPage__Page" role="status" aria-label="Page loading">
             <div class="Polaris-SkeletonPage__Header">
                 <div class="Polaris-SkeletonPage__TitleAndPrimaryAction">

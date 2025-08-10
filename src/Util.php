@@ -181,7 +181,7 @@ class Util
             );
         }
 
-        // Check if config API callback is defined
+        // Check if config API callback is defined  
         if (
             Str::startsWith($key, 'api')
             && Arr::exists($config, 'config_api_callback')

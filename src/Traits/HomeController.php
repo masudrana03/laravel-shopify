@@ -20,6 +20,11 @@ trait HomeController
      */
     public function index(Request $request): ViewView
     {
+
+        info('HomeController@index', [
+            'shop' => $request->user()
+        ]);
+
         return View::make(
             'shopify-app::home.index',
             ['shop' => $request->user()]
