@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Contracts\View\View as ViewView;
 use Osiset\ShopifyApp\Actions\AuthenticateShop;
@@ -66,6 +67,9 @@ trait AuthController
             $shopOrigin = $shopDomain ?? $request->user()->name;
 
             event(new ShopAuthenticatedEvent($result['shop_id']));
+
+        //   Cache::forget("checkPreviousInstallation");
+
 
             info('shopify-app::auth.fullpage_redirect',  [
                 'apiKey' => Util::getShopifyConfig('api_key', $shopOrigin),

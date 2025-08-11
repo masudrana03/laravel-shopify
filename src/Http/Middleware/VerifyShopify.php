@@ -2,27 +2,28 @@
 
 namespace Osiset\ShopifyApp\Http\Middleware;
 
-use Assert\AssertionFailedException;
 use Closure;
-use Illuminate\Auth\AuthManager;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Str;
+use Osiset\ShopifyApp\Util;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Auth\AuthManager;
 use Illuminate\Support\Collection;
+use Assert\AssertionFailedException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Str;
-use Osiset\ShopifyApp\Contracts\ApiHelper as IApiHelper;
-use Osiset\ShopifyApp\Contracts\Objects\Values\ShopDomain as ShopDomainValue;
-use Osiset\ShopifyApp\Contracts\Queries\Shop as IShopQuery;
 use Osiset\ShopifyApp\Contracts\ShopModel;
 use Osiset\ShopifyApp\Exceptions\HttpException;
-use Osiset\ShopifyApp\Exceptions\SignatureVerificationException;
 use Osiset\ShopifyApp\Objects\Enums\DataSource;
-use Osiset\ShopifyApp\Objects\Values\NullableSessionId;
-use Osiset\ShopifyApp\Objects\Values\SessionContext;
-use Osiset\ShopifyApp\Objects\Values\SessionToken;
 use Osiset\ShopifyApp\Objects\Values\ShopDomain;
-use Osiset\ShopifyApp\Util;
+use Osiset\ShopifyApp\Objects\Values\SessionToken;
+use Osiset\ShopifyApp\Objects\Values\SessionContext;
+use Osiset\ShopifyApp\Objects\Values\NullableSessionId;
+use Osiset\ShopifyApp\Contracts\ApiHelper as IApiHelper;
+use Osiset\ShopifyApp\Contracts\Queries\Shop as IShopQuery;
+use Osiset\ShopifyApp\Exceptions\SignatureVerificationException;
+use Osiset\ShopifyApp\Contracts\Objects\Values\ShopDomain as ShopDomainValue;
 
 /**
  * Responsible for validating the request.
@@ -109,7 +110,7 @@ class VerifyShopify
 
             if ($storeResult) {
                 $this->loginFromShop($shop);
-                 info('VerifyShopify=>112');
+                info('VerifyShopify=>112');
                 return $next($request);
             }
         }
@@ -127,7 +128,8 @@ class VerifyShopify
             }
 
             //Check if there is a store record in the database
-             info('VerifyShopify=>130');
+            info('VerifyShopify=>130', [$this->checkPreviousInstallation($request)]);
+
             return $this->checkPreviousInstallation($request)
                 // Shop exists, token not available, we need to get one
                 ? $this->handleMissingToken($request)
@@ -137,7 +139,7 @@ class VerifyShopify
 
         try {
             // Try and process the token
-             info('VerifyShopify=>140');
+            info('VerifyShopify=>140');
             $token = SessionToken::fromNative($tokenSource);
         } catch (AssertionFailedException $e) {
             // Invalid or expired token, we need a new one
@@ -177,6 +179,7 @@ class VerifyShopify
      */
     protected function handleMissingToken(Request $request)
     {
+        info('method@handleMissingToken');
         if ($this->isApiRequest($request)) {
             // AJAX, return HTTP exception
             throw new HttpException(SessionToken::EXCEPTION_INVALID, Response::HTTP_BAD_REQUEST);
@@ -197,6 +200,7 @@ class VerifyShopify
      */
     protected function handleInvalidToken(Request $request, AssertionFailedException $e)
     {
+        info('method@handleInvalidToken');
         $isExpired = $e->getMessage() === SessionToken::EXCEPTION_EXPIRED;
         if ($this->isApiRequest($request)) {
             // AJAX, return HTTP exception
@@ -220,11 +224,16 @@ class VerifyShopify
      */
     protected function handleInvalidShop(Request $request)
     {
+
+        info('method@handleInvalidShop');
+
         if ($this->isApiRequest($request)) {
             // AJAX, return HTTP exception
+            info('VarifyShopify::class@handleInvalidShop--->error');
             throw new HttpException('Shop is not installed or missing data.', Response::HTTP_FORBIDDEN);
         }
 
+        Cache::put('checkPreviousInstallation', 'handleInvalidShop', now()->addMinutes(10));
         return $this->installRedirect(ShopDomain::fromRequest($request));
     }
 
@@ -239,6 +248,7 @@ class VerifyShopify
      */
     protected function verifyHmac(Request $request): ?bool
     {
+        info('method@verifyHmac');
         $hmac = $this->getHmacFromRequest($request);
         if ($hmac['source'] === null) {
             // No HMAC, skip
@@ -261,6 +271,9 @@ class VerifyShopify
      */
     protected function loginShopFromToken(SessionToken $token, NullableSessionId $sessionId): bool
     {
+        info('method@loginShopFromToken');
+        Cache::forget('checkPreviousInstallation');
+
         // Get the shop
         $shop = $this->shopQuery->getByDomain($token->getShopDomain(), [], true);
         if (! $shop) {
@@ -297,6 +310,7 @@ class VerifyShopify
      */
     protected function tokenRedirect(Request $request): RedirectResponse
     {
+        info('method@tokenRedirect');
         // At this point the HMAC and other details are verified already, filter it out
         $path = $request->path();
         $target = Str::start($path, '/');
@@ -336,6 +350,7 @@ class VerifyShopify
      */
     protected function installRedirect(ShopDomainValue $shopDomain): RedirectResponse
     {
+        info('method@tokenRedirect');
         return Redirect::route(
             Util::getShopifyConfig('route_names.authenticate'),
             ['shop' => $shopDomain->toNative(), 'host' => request('host'), 'locale' => request('locale')]
@@ -356,6 +371,7 @@ class VerifyShopify
      */
     protected function getHmacFromRequest(Request $request): array
     {
+        info('method@getHmacFromRequest');
         // All possible methods
         $options = [
             // GET/POST
@@ -394,6 +410,7 @@ class VerifyShopify
      */
     protected function getAccessTokenFromRequest(Request $request): ?string
     {
+        info('method@getHmacFromRequest');
         return $this->isApiRequest($request)
             ? $request->bearerToken()
             : $request->get('token');
@@ -409,6 +426,7 @@ class VerifyShopify
      */
     protected function getRequestData(Request $request, string $source): array
     {
+        info('method@getRequestData');
         // All possible methods
         $options = [
             // GET/POST
@@ -506,6 +524,7 @@ class VerifyShopify
      */
     protected function isApiRequest(Request $request): bool
     {
+        info('method@isApiRequest');
         return $request->ajax() || $request->expectsJson();
     }
 
@@ -518,9 +537,16 @@ class VerifyShopify
      */
     protected function checkPreviousInstallation(Request $request): bool
     {
+        info('method@checkPreviousInstallation');
         $shop = $this->shopQuery->getByDomain(ShopDomain::fromRequest($request), [], true);
 
-        return $shop && $shop->password && ! $shop->trashed();
+        $x = Cache::get('checkPreviousInstallation');
+
+        if ($x == 'handleInvalidShop') {
+            return $shop && $shop->password && ! $shop->trashed();
+        } else {
+            return false;
+        }
     }
 
     /**
@@ -532,6 +558,7 @@ class VerifyShopify
      */
     protected function getShopIfAlreadyInstalled(Request $request): ?ShopModel
     {
+        info('method@getShopIfAlreadyInstalled');
         $shop = $this->shopQuery->getByDomain(ShopDomain::fromRequest($request), [], true);
 
         return $shop && $shop->password && ! $shop->trashed() ? $shop : null;
@@ -546,6 +573,7 @@ class VerifyShopify
      */
     protected function loginFromShop(ShopModel $shop): void
     {
+        info('method@loginFromShop');
         // Override auth guard
         if (($guard = Util::getShopifyConfig('shop_auth_guard'))) {
             $this->auth->setDefaultDriver($guard);
