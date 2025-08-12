@@ -4,51 +4,52 @@ namespace Osiset\ShopifyApp;
 
 use Illuminate\Routing\Redirector;
 use Illuminate\Routing\UrlGenerator;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Osiset\ShopifyApp\Macros\TokenRoute;
+use Osiset\ShopifyApp\Services\ApiHelper;
+use Osiset\ShopifyApp\Macros\TokenRedirect;
+use Osiset\ShopifyApp\Services\ThemeHelper;
+use Osiset\ShopifyApp\Services\ChargeHelper;
+use Osiset\ShopifyApp\Directives\SessionToken;
+use Osiset\ShopifyApp\Http\Middleware\Billable;
+use Osiset\ShopifyApp\Http\Middleware\AuthProxy;
+use Osiset\ShopifyApp\Console\AddVariablesCommand;
+use Osiset\ShopifyApp\Http\Middleware\AuthWebhook;
+use Osiset\ShopifyApp\Http\Middleware\VerifyScopes;
+use Osiset\ShopifyApp\Console\WebhookJobMakeCommand;
+use Osiset\ShopifyApp\Http\Middleware\VerifyShopify;
+use Osiset\ShopifyApp\Messaging\Jobs\WebhookInstaller;
+use Osiset\ShopifyApp\Http\Middleware\IframeProtection;
+use Osiset\ShopifyApp\Contracts\ApiHelper as IApiHelper;
+use Osiset\ShopifyApp\Messaging\Jobs\ScripttagInstaller;
+use Osiset\ShopifyApp\Storage\Queries\Plan as PlanQuery;
+use Osiset\ShopifyApp\Storage\Queries\Shop as ShopQuery;
+use Osiset\ShopifyApp\Contracts\Queries\Plan as IPlanQuery;
+use Osiset\ShopifyApp\Contracts\Queries\Shop as IShopQuery;
+use Osiset\ShopifyApp\Storage\Commands\Shop as ShopCommand;
+use Osiset\ShopifyApp\Storage\Queries\Charge as ChargeQuery;
+use Osiset\ShopifyApp\Actions\GetPlanUrl as GetPlanUrlAction;
+use Osiset\ShopifyApp\Storage\Observers\Shop as ShopObserver;
+use Osiset\ShopifyApp\Contracts\Commands\Shop as IShopCommand;
+use Osiset\ShopifyApp\Actions\InstallShop as InstallShopAction;
+use Osiset\ShopifyApp\Contracts\Queries\Charge as IChargeQuery;
+use Osiset\ShopifyApp\Storage\Commands\Charge as ChargeCommand;
 use Osiset\ShopifyApp\Actions\ActivatePlan as ActivatePlanAction;
-use Osiset\ShopifyApp\Actions\ActivateUsageCharge as ActivateUsageChargeAction;
-use Osiset\ShopifyApp\Actions\AfterAuthorize as AfterAuthorizeAction;
-use Osiset\ShopifyApp\Actions\AuthenticateShop as AuthenticateShopAction;
 use Osiset\ShopifyApp\Actions\CancelCharge as CancelChargeAction;
-use Osiset\ShopifyApp\Actions\CancelCurrentPlan as CancelCurrentPlanAction;
+use Osiset\ShopifyApp\Contracts\Commands\Charge as IChargeCommand;
 use Osiset\ShopifyApp\Actions\CreateScripts as CreateScriptsAction;
+use Osiset\ShopifyApp\Actions\AfterAuthorize as AfterAuthorizeAction;
 use Osiset\ShopifyApp\Actions\CreateWebhooks as CreateWebhooksAction;
 use Osiset\ShopifyApp\Actions\DeleteWebhooks as DeleteWebhooksAction;
 use Osiset\ShopifyApp\Actions\DispatchScripts as DispatchScriptsAction;
+use Osiset\ShopifyApp\Actions\AuthenticateShop as AuthenticateShopAction;
 use Osiset\ShopifyApp\Actions\DispatchWebhooks as DispatchWebhooksAction;
-use Osiset\ShopifyApp\Actions\GetPlanUrl as GetPlanUrlAction;
-use Osiset\ShopifyApp\Actions\InstallShop as InstallShopAction;
+use Osiset\ShopifyApp\Actions\CancelCurrentPlan as CancelCurrentPlanAction;
 use Osiset\ShopifyApp\Actions\VerifyThemeSupport as VerifyThemeSupportAction;
-use Osiset\ShopifyApp\Console\AddVariablesCommand;
-use Osiset\ShopifyApp\Console\WebhookJobMakeCommand;
-use Osiset\ShopifyApp\Contracts\ApiHelper as IApiHelper;
-use Osiset\ShopifyApp\Contracts\Commands\Charge as IChargeCommand;
-use Osiset\ShopifyApp\Contracts\Commands\Shop as IShopCommand;
-use Osiset\ShopifyApp\Contracts\Queries\Charge as IChargeQuery;
-use Osiset\ShopifyApp\Contracts\Queries\Plan as IPlanQuery;
-use Osiset\ShopifyApp\Contracts\Queries\Shop as IShopQuery;
-use Osiset\ShopifyApp\Directives\SessionToken;
-use Osiset\ShopifyApp\Http\Middleware\AuthProxy;
-use Osiset\ShopifyApp\Http\Middleware\AuthWebhook;
-use Osiset\ShopifyApp\Http\Middleware\Billable;
-use Osiset\ShopifyApp\Http\Middleware\IframeProtection;
-use Osiset\ShopifyApp\Http\Middleware\VerifyScopes;
-use Osiset\ShopifyApp\Http\Middleware\VerifyShopify;
-use Osiset\ShopifyApp\Macros\TokenRedirect;
-use Osiset\ShopifyApp\Macros\TokenRoute;
-use Osiset\ShopifyApp\Messaging\Jobs\ScripttagInstaller;
-use Osiset\ShopifyApp\Messaging\Jobs\WebhookInstaller;
-use Osiset\ShopifyApp\Services\ApiHelper;
-use Osiset\ShopifyApp\Services\ChargeHelper;
-use Osiset\ShopifyApp\Services\ThemeHelper;
-use Osiset\ShopifyApp\Storage\Commands\Charge as ChargeCommand;
-use Osiset\ShopifyApp\Storage\Commands\Shop as ShopCommand;
-use Osiset\ShopifyApp\Storage\Observers\Shop as ShopObserver;
-use Osiset\ShopifyApp\Storage\Queries\Charge as ChargeQuery;
-use Osiset\ShopifyApp\Storage\Queries\Plan as PlanQuery;
-use Osiset\ShopifyApp\Storage\Queries\Shop as ShopQuery;
+use Osiset\ShopifyApp\Actions\ActivateUsageCharge as ActivateUsageChargeAction;
 
 /**
  * This package's provider for Laravel.
@@ -62,6 +63,7 @@ class ShopifyAppProvider extends ServiceProvider
      */
     public function boot()
     {
+        $this->bootModels();
         $this->bootRoutes();
         $this->bootViews();
         $this->bootConfig();
@@ -84,7 +86,7 @@ class ShopifyAppProvider extends ServiceProvider
      */
     public function register()
     {
-        $this->mergeConfigFrom(__DIR__.'/resources/config/shopify-app.php', 'shopify-app');
+        $this->mergeConfigFrom(__DIR__ . '/resources/config/shopify-app.php', 'shopify-app');
 
         $this->commands([
             AddVariablesCommand::class,
@@ -247,8 +249,8 @@ class ShopifyAppProvider extends ServiceProvider
      */
     private function bootRoutes(): void
     {
-        $this->loadRoutesFrom(__DIR__.'/resources/routes/api.php');
-        $this->loadRoutesFrom(__DIR__.'/resources/routes/shopify.php');
+        $this->loadRoutesFrom(__DIR__ . '/resources/routes/api.php');
+        $this->loadRoutesFrom(__DIR__ . '/resources/routes/shopify.php');
     }
 
     /**
@@ -258,7 +260,7 @@ class ShopifyAppProvider extends ServiceProvider
      */
     private function bootViews(): void
     {
-        $viewResourcesPath = __DIR__.'/resources/views';
+        $viewResourcesPath = __DIR__ . '/resources/views';
 
         $this->loadViewsFrom($viewResourcesPath, 'shopify-app');
 
@@ -266,6 +268,24 @@ class ShopifyAppProvider extends ServiceProvider
             $viewResourcesPath => resource_path('views/vendor/shopify-app'),
         ], 'shopify-views');
     }
+
+    private function bootModels(): void
+    {
+        $modelPath = __DIR__ . '/Storage/Models/ShopifyStore.php';
+
+        $this->publishes([
+            $modelPath => app_path('Models/ShopifyStore.php'),
+        ], 'shopify-models');
+
+        $this->app->terminating(function () {
+            $modelPath = app_path('Models/ShopifyStore.php');
+            if (File::exists($modelPath)) {
+                $namespace = 'App\\Models';
+                File::put($modelPath, str_replace('Osiset\ShopifyApp\Storage\Models', $namespace, File::get($modelPath)));
+            }
+        });
+    }
+
 
     /**
      * Boot the config for the package.
@@ -275,7 +295,7 @@ class ShopifyAppProvider extends ServiceProvider
     private function bootConfig(): void
     {
         $this->publishes([
-            __DIR__.'/resources/config/shopify-app.php' => "{$this->app->configPath()}/shopify-app.php",
+            __DIR__ . '/resources/config/shopify-app.php' => "{$this->app->configPath()}/shopify-app.php",
         ], 'shopify-config');
     }
 
@@ -286,7 +306,7 @@ class ShopifyAppProvider extends ServiceProvider
      */
     private function bootDatabase(): void
     {
-        $databaseMigrationsPath = __DIR__.'/resources/database/migrations';
+        $databaseMigrationsPath = __DIR__ . '/resources/database/migrations';
 
         if ($this->app['config']->get('shopify-app.manual_migrations')) {
             $this->publishes([
@@ -305,7 +325,7 @@ class ShopifyAppProvider extends ServiceProvider
     private function bootJobs(): void
     {
         $this->publishes([
-            __DIR__.'/resources/jobs/AppUninstalledJob.php' => "{$this->app->path()}/Jobs/AppUninstalledJob.php",
+            __DIR__ . '/resources/jobs/AppUninstalledJob.php' => "{$this->app->path()}/Jobs/AppUninstalledJob.php",
         ], 'shopify-jobs');
     }
 

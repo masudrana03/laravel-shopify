@@ -11,6 +11,7 @@ use Osiset\ShopifyApp\Contracts\Objects\Values\ShopId as ShopIdValue;
 use Osiset\ShopifyApp\Contracts\Objects\Values\ThemeSupportLevel as ThemeSupportLevelValue;
 use Osiset\ShopifyApp\Contracts\Queries\Shop as ShopQuery;
 use Osiset\ShopifyApp\Contracts\ShopModel;
+use Osiset\ShopifyApp\Storage\Models\ShopifyStore;
 use Osiset\ShopifyApp\Util;
 
 /**
@@ -38,7 +39,7 @@ class Shop implements ShopCommand
     public function __construct(ShopQuery $query)
     {
         $this->query = $query;
-        $this->model = Util::getShopifyConfig('user_model');
+        $this->model = ShopifyStore::class;
     }
 
     /**
@@ -49,7 +50,7 @@ class Shop implements ShopCommand
         $model = $this->model;
         $shop = new $model();
         $shop->name = $domain->toNative();
-        $shop->password = $token->isNull() ? '' : $token->toNative();
+     //   $shop->password = $token->isNull() ? '' : $token->toNative();
         $shop->email = "shop@{$domain->toNative()}";
         $shop->save();
 

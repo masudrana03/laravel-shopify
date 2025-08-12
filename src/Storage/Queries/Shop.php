@@ -7,6 +7,7 @@ use Osiset\ShopifyApp\Contracts\Objects\Values\ShopDomain as ShopDomainValue;
 use Osiset\ShopifyApp\Contracts\Objects\Values\ShopId as ShopIdValue;
 use Osiset\ShopifyApp\Contracts\Queries\Shop as IShopQuery;
 use Osiset\ShopifyApp\Contracts\ShopModel;
+use Osiset\ShopifyApp\Storage\Models\ShopifyStore;
 use Osiset\ShopifyApp\Util;
 
 /**
@@ -28,7 +29,11 @@ class Shop implements IShopQuery
      */
     public function __construct()
     {
-        $this->model = Util::getShopifyConfig('user_model');
+        if (class_exists(\App\Models\ShopifyStore::class)) {
+            $this->model = \App\Models\ShopifyStore::class;
+        } else {
+            $this->model = \Osiset\ShopifyApp\Storage\Models\ShopifyStore::class;
+        }
     }
 
     /**
@@ -37,6 +42,10 @@ class Shop implements IShopQuery
     public function getByID(ShopIdValue $shopId, array $with = [], bool $withTrashed = false): ?ShopModel
     {
         $result = $this->model::with($with);
+
+
+        // dd($this->model);
+
         if ($withTrashed) {
             $result = $result->withTrashed();
         }
@@ -51,10 +60,12 @@ class Shop implements IShopQuery
      */
     public function getByDomain(ShopDomainValue $domain, array $with = [], bool $withTrashed = false): ?ShopModel
     {
+        
         $result = $this->model::with($with);
         if ($withTrashed) {
             $result = $result->withTrashed();
         }
+ 
 
         return $result
             ->where('name', $domain->toNative())

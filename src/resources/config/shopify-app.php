@@ -98,6 +98,9 @@ return [
     */
     'shop_auth_provider' => env('SHOPIFY_SHOP_AUTH_PROVIDER', 'users'),
 
+    'shopify_model' => env('SHOPIFY_MANUAL_MODEL', 'shopify_stores'),
+
+
     /*
     |--------------------------------------------------------------------------
     | App Namespace
@@ -512,6 +515,11 @@ return [
         * The fully qualified class name of the Plan model.
         */
         'plan' => Osiset\ShopifyApp\Storage\Models\Plan::class,
+        
+        /*
+        * The fully qualified class name of the ShopifyStore model.
+        */
+        'shops' => Osiset\ShopifyApp\Storage\Models\ShopifyStore::class,
     ],
 
     'table_names' => [
@@ -528,7 +536,7 @@ return [
         /*
          * The table name for the Shop.
          */
-        'shops' => 'users',
+        'shops' => 'shopify_stores',
     ],
 
     /*

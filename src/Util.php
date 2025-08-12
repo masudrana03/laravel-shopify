@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 use LogicException;
 use Osiset\ShopifyApp\Objects\Enums\FrontendType;
 use Osiset\ShopifyApp\Objects\Values\Hmac;
+use Illuminate\Support\Facades\File;
+use ReflectionClass;
 
 /**
  * Utilities and helpers used in various parts of the package.
@@ -36,7 +38,7 @@ class Util
             ksort($data);
             $queryCompiled = [];
             foreach ($data as $key => $value) {
-                $queryCompiled[] = "{$key}=".(is_array($value) ? implode(',', $value) : $value);
+                $queryCompiled[] = "{$key}=" . (is_array($value) ? implode(',', $value) : $value);
             }
             $data = implode(
                 $buildQueryWithJoin ? '&' : '',
@@ -72,7 +74,7 @@ class Util
 
         $params = [];
         $split = preg_split(
-            $delimiter ? $commonSeparator[$delimiter] || '/['.$delimiter.']\s*/' : $defaultSeparator,
+            $delimiter ? $commonSeparator[$delimiter] || '/[' . $delimiter . ']\s*/' : $defaultSeparator,
             $queryString ?? ''
         );
 
@@ -167,6 +169,7 @@ class Util
     {
         $config = Config::get('shopify-app', []);
 
+
         $config['user_model'] = Config::get("auth.providers.{$config['shop_auth_provider']}.model", Config::get('auth.providers.users.model'));
 
 
@@ -195,8 +198,11 @@ class Util
             );
         }
 
+        info('method@getShopifyConfig-->2 ::', [$config]);
+
         return Arr::get($config, $key);
     }
+
 
     /**
      * Convert a REST-format webhook topic ("resource/event")
@@ -221,7 +227,8 @@ class Util
      */
     public static function getShopsTable(): string
     {
-        return self::getShopifyConfig('table_names.shops') ?? 'users';
+        info('method@getShopsTable', [self::getShopifyConfig('table_names.shops')]);
+        return self::getShopifyConfig('table_names.shops') ?? 'shopify_stores';
     }
 
     /**
@@ -231,7 +238,7 @@ class Util
      */
     public static function getShopsTableForeignKey(): string
     {
-        return Str::singular(self::getShopsTable()).'_id';
+        return Str::singular(self::getShopsTable()) . '_id';
     }
 
     /**
